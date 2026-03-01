@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+openai
+google-generativeai
+sqlalchemy
+python-multipart
+python-dotenv
+jinja2
+Pillow
+aiofiles

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .drop-zone-active { @apply border-indigo-500 bg-indigo-50; }
+  </style>
+</head>
+<body class="min-h-screen bg-gray-50 text-gray-800 font-sans">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 shadow-sm">
+    <div class="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-indigo-600 rounded-lg flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <span class="text-xl font-bold text-gray-900">Image Analyzer</span>
+      </div>
+      <a href="/history" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium transition">
+        View history &rarr;
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-10 space-y-8">
+
+    <!-- Error banner -->
+    {% if error %}
+    <div class="bg-red-50 border border-red-200 rounded-xl px-5 py-4 flex items-start gap-3">
+      <svg class="w-5 h-5 text-red-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <p class="text-sm text-red-700">{{ error }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Upload Card -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
+      <h2 class="text-lg font-semibold text-gray-900 mb-1">Analyze image</h2>
+      <p class="text-sm text-gray-500 mb-6">Upload an image to identify its main object and get an AI-generated description.</p>
+
+      <form id="uploadForm" action="/analyze" method="post" enctype="multipart/form-data">
+
+        <!-- Drop zone -->
+        <div id="dropZone"
+          class="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center cursor-pointer hover:border-indigo-400 hover:bg-indigo-50 transition-all duration-200"
+          onclick="document.getElementById('fileInput').click()">
+
+          <!-- Preview (hidden initially) -->
+          <div id="previewContainer" class="hidden mb-4">
+            <img id="previewImage" src="#" alt="Preview"
+              class="max-h-64 mx-auto rounded-lg object-contain shadow" />
+            <p id="previewName" class="mt-2 text-sm text-gray-500"></p>
+          </div>
+
+          <!-- Placeholder (visible initially) -->
+          <div id="dropPlaceholder">
+            <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <p class="text-gray-500 text-sm">
+              <span class="font-medium text-indigo-600">Click to select</span>
+              &nbsp;or drag and drop here
+            </p>
+            <p class="text-xs text-gray-400 mt-1">JPG, PNG, WebP, GIF &mdash; max 20MB</p>
+          </div>
+
+          <input type="file" id="fileInput" name="file" accept=".jpg,.jpeg,.png,.webp,.gif"
+            class="hidden" required />
+        </div>
+
+        <!-- Response language -->
+        <div class="mt-5 flex items-center gap-4">
+          <label for="languageSelect" class="text-sm font-medium text-gray-700 whitespace-nowrap">
+            Response language
+          </label>
+          <select id="languageSelect" name="language"
+            class="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+            {% for code, name in languages.items() %}
+            <option value="{{ code }}" {% if code == current_language %}selected{% endif %}>
+              {{ name }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Submit button -->
+        <button type="submit" id="submitBtn"
+          class="mt-6 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-6 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg id="submitIcon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <svg id="loadingIcon" class="w-5 h-5 animate-spin hidden" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+          </svg>
+          <span id="submitText">Analyze image</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Result -->
+    {% if result %}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+
+      <!-- Result header -->
+      <div class="bg-indigo-600 px-8 py-5">
+        <h2 class="text-white font-semibold text-lg">Analysis result</h2>
+        <p class="text-indigo-200 text-xs mt-0.5">
+          Model: {{ result.model_used }} &bull; Provider: {{ result.provider }} &bull;
+          Language: {{ result.language }}
+        </p>
+      </div>
+
+      <div class="p-8 grid md:grid-cols-2 gap-8">
+
+        <!-- Analyzed image -->
+        <div>
+          <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Analyzed image</p>
+          <img src="/uploads/{{ result.image_filename }}" alt="{{ result.main_object }}"
+            class="w-full rounded-xl object-cover shadow border border-gray-100" style="max-height: 280px;" />
+        </div>
+
+        <!-- Analysis data -->
+        <div class="flex flex-col gap-5">
+
+          <!-- Main object -->
+          <div>
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Main object</p>
+            <div class="flex items-center gap-2">
+              <span class="bg-indigo-100 text-indigo-700 text-sm font-semibold px-3 py-1.5 rounded-full">
+                {{ result.main_object }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div>
+            <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Description</p>
+            <p class="text-gray-700 text-sm leading-relaxed">{{ result.description }}</p>
+          </div>
+
+          <!-- Meta -->
+          <div class="mt-auto pt-4 border-t border-gray-100">
+            <p class="text-xs text-gray-400">
+              Analyzed on {{ result.created_at.strftime('%m/%d/%Y at %H:%M') if result.created_at else '' }}
+            </p>
+            <p class="text-xs text-gray-400 mt-0.5">ID: #{{ result.id }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="max-w-4xl mx-auto px-6 py-6 text-center text-xs text-gray-400 border-t border-gray-200 mt-4">
+    Image Analyzer &mdash; Powered by AI &bull;
+    <a href="/docs" class="text-indigo-400 hover:text-indigo-600">API Docs</a>
+  </footer>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewImage = document.getElementById('previewImage');
+    const previewName = document.getElementById('previewName');
+    const dropPlaceholder = document.getElementById('dropPlaceholder');
+    const uploadForm = document.getElementById('uploadForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const submitIcon = document.getElementById('submitIcon');
+    const loadingIcon = document.getElementById('loadingIcon');
+    const submitText = document.getElementById('submitText');
+
+    function showPreview(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImage.src = e.target.result;
+        previewName.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+        previewContainer.classList.remove('hidden');
+        dropPlaceholder.classList.add('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // File selection
+    fileInput.addEventListener('change', (e) => {
+      showPreview(e.target.files[0]);
+    });
+
+    // Drag & Drop
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-indigo-500', 'bg-indigo-50');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-50');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-500', 'bg-indigo-50');
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInput.files = dt.files;
+        showPreview(file);
+      }
+    });
+
+    // Loading state on submit
+    uploadForm.addEventListener('submit', () => {
+      submitBtn.disabled = true;
+      submitIcon.classList.add('hidden');
+      loadingIcon.classList.remove('hidden');
+      submitText.textContent = 'Analyzing...';
+    });
+  </script>
+</body>
+</html>
